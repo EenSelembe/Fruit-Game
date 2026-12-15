@@ -57,8 +57,8 @@
   <h1>Transfer Saldo</h1>
   <div class="container">
     <input type="email" id="toEmail" placeholder="Email penerima" required />
-    <input type="number" id="nominal" placeholder="Nominal transfer" required />
-    <button id="btnTransfer">Kirim</button>
+    <input type="number" id="nominal" min="1" step="1" inputmode="numeric" placeholder="Nominal transfer" required />
+    <button id="btnTransfer" disabled>Kirim</button>
     <div id="msg" class="msg"></div>
   </div>
 
@@ -69,6 +69,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+
+    import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-functions.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyB8g9X_En_sJnbdT_Rc1NK88dUdbg3y2nE",
@@ -86,51 +88,74 @@
     const btn = document.getElementById("btnTransfer");
     const msg = document.getElementById("msg");
 
+    const transferSaldo = httpsCallable(getFunctions(app, "us-central1"), "transferSaldo");
+    const emailInput = document.getElementById("toEmail");
+    const nominalInput = document.getElementById("nominal");
     let currentUser = null;
-
-    onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        window.location.href = "index.html";
-      } else {
-        currentUser = user;
+    let busy = false;
+    let pending = null;
+    const storageKey = uid => "fruit:pending-transfer:" + uid;
+    const show = (text, color) => { msg.textContent = text; msg.style.color = color; };
+    function clearPending(uid) {
+      pending = null;
+      try { localStorage.removeItem(storageKey(uid)); } catch (_) {}
+    }
+    onAuthStateChanged(auth, user => {
+      currentUser = user;
+      btn.disabled = !user || busy;
+      if (!user) { window.location.href = "index.html"; return; }
+      try { pending = JSON.parse(localStorage.getItem(storageKey(user.uid)) || "null"); }
+      catch (_) { pending = null; }
+      if (pending) {
+        emailInput.value = pending.toEmail;
+        nominalInput.value = pending.nominal;
+        show("Ada transfer yang belum terkonfirmasi. Tekan Kirim untuk memeriksa ulang.", "yellow");
       }
     });
 
     btn.addEventListener("click", async () => {
-      const toEmail = document.getElementById("toEmail").value.trim().toLowerCase();
-      const nominal = parseInt(document.getElementById("nominal").value);
-
-      if (!toEmail || !nominal || nominal <= 0) {
-        msg.textContent = "Isi data dengan benar!";
-        msg.style.color = "red";
-        return;
+      if (busy || !currentUser) return;
+      const uid = currentUser.uid;
+      const toEmail = emailInput.value.trim().toLowerCase();
+      const nominal = Number(nominalInput.value);
+      if (!emailInput.checkValidity() || !Number.isSafeInteger(nominal) || nominal <= 0) {
+        show("Isi email dan nominal bulat dengan benar!", "red"); return;
       }
-
-      msg.textContent = "Memproses...";
-      msg.style.color = "yellow";
-
+      if (toEmail === (currentUser.email || "").toLowerCase()) {
+        show("Tidak bisa transfer ke akun sendiri!", "red"); return;
+      }
+      if (pending && (pending.toEmail !== toEmail || pending.nominal !== nominal)) {
+        emailInput.value = pending.toEmail;
+        nominalInput.value = pending.nominal;
+        show("Selesaikan transfer sebelumnya dengan menekan Kirim kembali.", "yellow"); return;
+      }
+      if (!pending) {
+        if (!window.confirm(`Transfer ${nominal.toLocaleString("id-ID")} ke ${toEmail}?`)) return;
+        pending = { toEmail, nominal, requestId: crypto.randomUUID() };
+        try { localStorage.setItem(storageKey(uid), JSON.stringify(pending)); }
+        catch (_) { pending = null; show("Penyimpanan perangkat tidak tersedia. Transfer dibatalkan demi keamanan.", "red"); return; }
+      }
+      busy = true;
+      btn.disabled = emailInput.disabled = nominalInput.disabled = true;
+      show("Memproses...", "yellow");
       try {
-        const res = await fetch("/api/transfer", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fromEmail: currentUser.email,
-            toEmail,
-            nominal
-          }),
-        });
-
-        const data = await res.json();
-        if (res.ok) {
-          msg.textContent = "✅ Transfer berhasil!";
-          msg.style.color = "lightgreen";
-        } else {
-          msg.textContent = "❌ Gagal: " + data.error;
-          msg.style.color = "red";
-        }
+        const result = await transferSaldo(pending);
+        if (!result.data?.ok) throw new Error("Transfer belum terkonfirmasi.");
+        clearPending(uid);
+        show("✅ Transfer berhasil!", "lightgreen");
+        emailInput.value = nominalInput.value = "";
       } catch (err) {
-        msg.textContent = "❌ Error: " + err.message;
-        msg.style.color = "red";
+        const definitive = ["functions/invalid-argument", "functions/failed-precondition", "functions/not-found", "functions/already-exists"];
+        if (definitive.includes(err.code)) {
+          clearPending(uid);
+          show("❌ Gagal: " + err.message, "red");
+        } else {
+          show("⚠️ Transfer belum terkonfirmasi. Cek History atau tekan Kirim lagi dengan data yang sama. " + (err.message || ""), "yellow");
+        }
+      } finally {
+        busy = false;
+        btn.disabled = !currentUser;
+        emailInput.disabled = nominalInput.disabled = false;
       }
     });
     import { initOnlineStatus } from "./online.js"; initOnlineStatus();
