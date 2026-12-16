@@ -192,15 +192,24 @@
       return level;
     }
 
+    // Urutan berdasarkan progres level, termasuk akun baru (consumedSaldo belum ada).
+    async function getRankedUsers() {
+      const snap = await getDocs(usersRef);
+      const progress = d => Math.max(0, Number(d.data().consumedSaldo) || 0);
+      return snap.docs.filter(d => d.id !== ADMIN_UID).sort((a, b) => {
+        return progress(b) - progress(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      });
+    }
+
     // ===== RANKING: Admin di atas + 10 besar user biasa, polling 60 detik =====
-    async function loadRanking() {
+    async function loadRanking(rankedUsers = getRankedUsers()) {
       try {
         rowsEl.innerHTML = '';
         const now = Date.now();
 
         // 1) Render Admin di paling atas (tidak dihitung)
         const adminRef = doc(db, 'users', ADMIN_UID);
-        const admSnap = await getDoc(adminRef);
+        const [admSnap, ranked] = await Promise.all([getDoc(adminRef), rankedUsers]);
         if (admSnap.exists()) {
           const u = admSnap.data();
 
@@ -246,12 +255,9 @@
           rowsEl.appendChild(trAdmin);
         }
 
-        // 2) Ambil top user biasa (ambil lebih dari 10, skip admin, render maksimal 10)
-        const qTop = query(usersRef, orderBy('saldo', 'desc'), limit(20));
-        const snap = await getDocs(qTop);
-
+        // 2) Ambil 10 besar berdasarkan level (admin tidak dihitung)
         let rank = 0;
-        snap.forEach((docu) => {
+        ranked.slice(0, 10).forEach((docu) => {
           if (docu.id === ADMIN_UID) return; // skip admin
           if (rank >= 10) return;            // cukup 10 besar
 
@@ -335,7 +341,7 @@
       }
     }
 
-    async function loadMe(user){
+    async function loadMe(user, rankedUsers){
       if(!user){ 
         myRankEl.textContent = 'Login'; 
         myNameEl.textContent = '—'; 
@@ -349,19 +355,11 @@
       myNameEl.textContent = me.name || me.username || '(Tanpa Nama)';
       mySaldoEl.textContent = fmtRp(me.saldo || 0);
 
-      // Hitung rank saya (exclude admin jika saldo admin di atas saya)
+      // Hitung rank saya berdasarkan urutan level yang sama dengan tabel.
       try {
-        const qAbove = query(usersRef, where('saldo', '>', me.saldo || 0));
-        const above = await getCountFromServer(qAbove);
-        let rankMe = (above.data().count || 0);
-
-        const adminRef = doc(db, 'users', ADMIN_UID);
-        const admSnap = await getDoc(adminRef);
-        if (admSnap.exists() && (admSnap.data().saldo || 0) > (me.saldo||0)) {
-          rankMe = Math.max(0, rankMe-1); // kurangi 1 karena admin tidak dihitung
-        }
-
-        myRankEl.textContent = '#' + (rankMe+1);
+        const ranked = await rankedUsers;
+        const rankMe = ranked.findIndex(d => d.id === user.uid);
+        myRankEl.textContent = user.uid === ADMIN_UID ? '#1' : (rankMe >= 0 ? '#' + (rankMe + 1) : '—');
       } catch (e) {
         myRankEl.textContent = '—';
       }
@@ -371,19 +369,20 @@
       if (!user) {
         window.location.href = "index.html";
       } else {
-        loadMe(user);
+        const rankedUsers = getRankedUsers();
+        loadMe(user, rankedUsers);
+        loadRanking(rankedUsers);
       }
     });
 
-    // Pertama kali load
-    loadRanking();
-
     // Polling ranking tiap 60 detik
-    setInterval(loadRanking, 60000);
+    setInterval(() => { if (auth.currentUser) loadRanking(); }, 60000);
 
     document.getElementById('refreshBtn').addEventListener('click', ()=>{
-      loadMe(auth.currentUser); 
-      loadRanking();
+      if (!auth.currentUser) return;
+      const rankedUsers = getRankedUsers();
+      loadMe(auth.currentUser, rankedUsers);
+      loadRanking(rankedUsers);
     });
   </script>
 
