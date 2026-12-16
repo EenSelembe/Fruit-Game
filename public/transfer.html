@@ -57,6 +57,7 @@
 <body>
   <h1>Transfer Saldo</h1>
   <div class="container">
+    <p style="font-size:14px;color:#ffd54f;margin:0 0 8px">Saldo tersisa setelah transfer minimal Rp 100.000.</p>
     <input type="email" id="toEmail" placeholder="Email penerima" required />
     <input type="number" id="nominal" min="1" step="1" inputmode="numeric" placeholder="Nominal transfer" required />
     <button id="btnTransfer" disabled>Kirim</button>
@@ -89,6 +90,7 @@
     const msg = document.getElementById("msg");
     const emailInput = document.getElementById("toEmail");
     const amountInput = document.getElementById("nominal");
+    const MIN_REMAINING_BALANCE = 100000;
     let user = null, busy = false;
     btn.disabled = true;
     const say = (text, color) => { msg.textContent = text; msg.style.color = color; };
@@ -163,7 +165,9 @@
           const sd = s.data(), rd = r.data();
           if (sender.id === recipient.id || norm(sd.email) !== norm(u.email) || norm(rd.email) !== email) throw new InputError("Data email akun tidak cocok. Hubungi admin.");
           if (!Number.isSafeInteger(sd.saldo) || !Number.isSafeInteger(rd.saldo) || rd.saldo < 0 || !Number.isSafeInteger(rd.saldo + nominal)) throw new InputError("Data saldo tidak valid. Hubungi admin.");
-          if (sd.saldo < nominal) throw new InputError("Saldo tidak mencukupi!");
+          const maxTransfer = Math.max(0, sd.saldo - MIN_REMAINING_BALANCE);
+          if (maxTransfer === 0) throw new InputError("Saldo harus lebih dari Rp 100.000 untuk transfer.");
+          if (nominal > maxTransfer) throw new InputError("Maksimal transfer Rp " + maxTransfer.toLocaleString("id-ID") + ". Saldo tersisa minimal Rp 100.000.");
           tx.update(sender, { saldo: sd.saldo - nominal, lastTransferId: pending.id });
           tx.update(recipient, { saldo: rd.saldo + nominal, lastTransferId: pending.id });
           tx.set(receipt, { from: norm(u.email), to: email, fromUid: u.uid, toUid: pending.toUid, nominal, date: serverTimestamp() });
