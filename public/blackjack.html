@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a251c">
+<title>Blackjack Online | Fruit Game</title>
+<link rel="stylesheet" href="./blackjack.css">
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <a href="./home.html" id="homeLink" class="home" aria-label="Kembali ke menu">‹ <span>Fruit Game</span></a>
+  <div class="brand"><span class="brand-suit">♠</span> BLACKJACK<span class="brand-sub">ONLINE</span></div>
+  <div class="profile"><span id="playerName">Memuat akun…</span><strong id="balance">—</strong><small id="level">Level —</small></div>
+</header>
+<main>
+  <div id="setup" class="notice hidden" role="alert">Backend belum dihubungkan. Atur WORKER_URL di blackjack-config.js untuk mengaktifkan permainan.</div>
+  <nav class="room-tabs" aria-label="Pilih meja">
+    <button data-room="bronze" class="room active"><span>Bronze</span><small>500 – 10.000 poin</small></button>
+    <button data-room="silver" class="room"><span>Silver</span><small>5.000 – 100.000 poin</small></button>
+    <button data-room="gold" class="room"><span>Gold</span><small>25.000 – 500.000 poin</small></button>
+  </nav>
+  <section class="table-shell" aria-label="Meja Blackjack">
+    <div class="table-top">
+      <span id="tableName">BRONZE TABLE</span>
+      <span class="connection"><i id="dot"></i><span id="connection">Menghubungkan</span></span>
+      <span id="occupancy">0/5 kursi</span>
+    </div>
+    <div class="felt">
+      <div class="felt-text">♠ BLACKJACK <span>BLACKJACK 3 : 2 · DEALER STAND 17</span></div>
+      <div class="dealer">
+        <div class="dealer-title">BANDAR OTOMATIS <span id="dealerValue"></span></div>
+        <div id="dealerCards" class="cards dealer-cards"><div class="card-slot">♠</div><div class="card-slot">♠</div></div>
+      </div>
+      <div class="round-status">
+        <div id="phaseText">Memuat meja…</div>
+        <div id="timer" class="timer" aria-label="Waktu tersisa">—</div>
+        <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+      </div>
+      <div id="seats" class="seats"></div>
+    </div>
+  </section>
+  <section class="controls">
+    <div class="control-head">
+      <div><small id="controlLabel">Saldo virtual kamu</small><strong id="controlValue">—</strong></div>
+      <button id="historyBtn" class="secondary">Riwayat</button>
+      <button id="leaveBtn" class="secondary hidden">Keluar meja</button>
+    </div>
+    <div id="joinPanel"><p id="joinHint">Pilih meja lalu duduk untuk bermain.</p><button id="joinBtn" class="main-action">Duduk di meja</button></div>
+    <div id="betPanel" class="hidden">
+      <div class="chip-row" id="chips" aria-label="Pilih nominal poin"></div>
+      <button id="betBtn" class="main-action">Pasang 500 poin</button>
+    </div>
+    <div id="playPanel" class="hidden">
+      <div class="play-choices"><button id="hitBtn" class="action hit">HIT <small>Ambil kartu</small></button><button id="standBtn" class="action stand">STAND <small>Berhenti</small></button><button id="doubleBtn" class="action">DOUBLE <small>Gandakan</small></button><button id="splitBtn" class="action">SPLIT <small>Pisah kartu</small></button></div>
+    </div>
+    <p id="waitPanel" class="muted hidden"></p>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </section>
+  <p class="footnote">Poin permainan virtual. Blackjack, kemenangan, dan pengembalian poin dihitung oleh server.</p>
+</main>
+</div>
+<dialog id="historyDialog"><div class="dialog-head"><h2>Riwayat Blackjack</h2><button id="closeHistory" class="secondary" aria-label="Tutup">Tutup</button></div><div id="historyList"></div></dialog>
+<script type="module" src="./blackjack.js"></script>
+</body>
+</html>
