@@ -129,7 +129,7 @@ h1 span{display:block;color:#d6f57b}h1 em{display:block;font-style:normal;color:
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js';
-import {getFirestore,doc,onSnapshot,runTransaction,Timestamp,serverTimestamp,collection,query,where,getDocs} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
+import {getFirestore,doc,getDoc,onSnapshot,runTransaction,Timestamp,serverTimestamp,collection,query,where,getDocs} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
 import {getDatabase,ref as rtRef,onValue as rtOnValue,onChildAdded,onChildChanged,onChildRemoved,set as rtSet,update as rtUpdate,remove as rtRemove,onDisconnect,runTransaction as rtTransaction,serverTimestamp as rtTimestamp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js';
 'use strict';
 (() => {
@@ -141,6 +141,12 @@ const playerColors=[
 {name:'Hijau neon',colors:['#b1f27b','#3fbc77']},{name:'Merah',colors:['#ff666c','#bd243d']},{name:'Jingga',colors:['#ffb45e','#e66e32']},{name:'Emas',colors:['#ffe47a','#da9e35']},{name:'Hijau zamrud',colors:['#64e9af','#169568']},{name:'Cyan',colors:['#7ff4f2','#26aeba']},
 {name:'Biru',colors:['#88b9ff','#405fda']},{name:'Ungu',colors:['#c5a4ff','#8750d5']},{name:'Pink',colors:['#ffacd1','#d95293']},{name:'Putih',colors:['#fcfff8','#a9b7bc']},{name:'Abu metalik',colors:['#b2c8d2','#536273']},{name:'Hitam',colors:['#505b6e','#202735']}
 ];
+// Same GM UID as rank.html. RGB is purely a visual override, not an economy change.
+const ADMIN_UID='AxB4G2xwhiXdJnyDrzn82Xanc4x2';
+const isGM=uid=>uid===ADMIN_UID;
+const GM_RGB=Array.from({length:72},(_,i)=>['hsl('+i*5+', 100%, 66%)','hsl('+i*5+', 95%, 43%)']);
+function gmColor(phase,segment=0){return GM_RGB[(phase+segment*5)%GM_RGB.length]}
+function gmPhase(){return Math.floor(time*24)%GM_RGB.length}
 const headStyles=[{id:'classic',name:'Klasik'},{id:'cobra',name:'Kobra'},{id:'dragon',name:'Naga'},{id:'cat',name:'Kucing'},{id:'robot',name:'Robot'},{id:'alien',name:'Alien'},{id:'skull',name:'Tengkorak'},{id:'devil',name:'Iblis'}];
 let selectedColors=[0],selectedHead='classic',initialLength=BASE;
 const chosenColors=()=>selectedColors.map(i=>playerColors[i].colors);
@@ -275,8 +281,8 @@ addEventListener('keydown',e=>{if(mode!=='play')return;let k=e.key.toLowerCase()
 addEventListener('keyup',e=>{let k=e.key.toLowerCase();keys.delete(k);if(k===' '&&!boosting)boost.classList.remove('active')});
 addEventListener('blur',clearInput);
 function controlPlayer(s){let x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);if(joyId!==null&&joyAngle!==null)s.target=joyAngle;else if(x||y)s.target=Math.atan2(y,x);else if(mouseActive){let hx=(s.x-camX)*zoom+sw/2,hy=(s.y-camY)*zoom+sh/2,dx=mouseX-hx,dy=mouseY-hy;if(Math.hypot(dx,dy)>16)s.target=Math.atan2(dy,dx)}}
-function updateRank(){const el=get('rankRows');el.textContent='';rankData.forEach((s,i)=>{const row=document.createElement('div');row.className='entry'+(s.id===account?.uid?' me':'');const rank=document.createElement('span');rank.className='rank';rank.textContent=i+1;const dot=document.createElement('span');dot.className='dot';dot.style.background=playerColors[s.color]?.colors[0]||'#bbb';const nick=document.createElement('span');nick.className='nick';nick.textContent=s.name+(s.online?'':' [BOT]');const score=document.createElement('b');score.textContent=s.score;row.append(rank,dot,nick,score);el.append(row)});}
-function drawMap(){let c=mapctx,w=160,h=132,cx=w/W,cy=h/H;c.fillStyle='#0c2631';c.fillRect(0,0,w,h);c.strokeStyle='#356554';c.strokeRect(2,2,w-4,h-4);for(const s of allMap){let mine=s[0]===account?.uid;c.fillStyle=mine?'#d9fd80':s[4]?'#e6f5ed':'#839d92';c.beginPath();c.arc(s[1]*cx,s[2]*cy,mine?4:2.1,0,Math.PI*2);c.fill()}if(player){c.strokeStyle='#d9fd805b';c.strokeRect(clamp((camX-sw/(2*zoom))*cx,0,w),clamp((camY-sh/(2*zoom))*cy,0,h),Math.min(w,sw/zoom*cx),Math.min(h,sh/zoom*cy))}}
+function updateRank(){const el=get('rankRows');el.textContent='';rankData.forEach((s,i)=>{const row=document.createElement('div');row.className='entry'+(s.id===account?.uid?' me':'');const rank=document.createElement('span');rank.className='rank';rank.textContent=i+1;const dot=document.createElement('span');dot.className='dot';dot.style.background=playerColors[s.color]?.colors[0]||'#bbb';const nick=document.createElement('span');nick.className='nick';nick.textContent=s.name+(s.online?'':' [BOT]');nick.style.color=nicknameColor(s.id);if(isGM(s.id))dot.style.background='conic-gradient(red,yellow,lime,cyan,blue,magenta,red)';const score=document.createElement('b');score.textContent=s.score;row.append(rank,dot,nick,score);el.append(row)});}
+function drawMap(){let c=mapctx,w=160,h=132,cx=w/W,cy=h/H;c.fillStyle='#0c2631';c.fillRect(0,0,w,h);c.strokeStyle='#356554';c.strokeRect(2,2,w-4,h-4);for(const s of allMap){let mine=s[0]===account?.uid;c.fillStyle=isGM(s[0])?gmColor(gmPhase())[0]:mine?'#d9fd80':s[4]?'#e6f5ed':'#839d92';c.beginPath();c.arc(s[1]*cx,s[2]*cy,mine?4:2.1,0,Math.PI*2);c.fill()}if(player){c.strokeStyle='#d9fd805b';c.strokeRect(clamp((camX-sw/(2*zoom))*cx,0,w),clamp((camY-sh/(2*zoom))*cy,0,h),Math.min(w,sw/zoom*cx),Math.min(h,sh/zoom*cy))}}
 function update(dt){
  time+=dt;
  // The current host runs its game on the animation clock, not on the RTDB echo.
@@ -299,10 +305,10 @@ function drawWorld(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#000000';c
  for(let s of snakes)if(s.alive&&!s.isPlayer)drawSnake(s,l,t,rr,bb);if(player&&player.alive)drawSnake(player,l,t,rr,bb);
  for(let p of particles){ctx.globalAlpha=Math.min(1,p.life*3);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;ctx.restore();
 }
-function drawSnake(s,l,t,rr,bb){let body=s.body,r=radius(s),c=s.colors,n=body.length,colors=s.bodyColors||[s.colors],bandSize=Math.max(1,Math.min(5,Math.floor(n/colors.length)));if(!body.some(p=>p.x>l-35&&p.x<rr+35&&p.y>t-35&&p.y<bb+35))return;
+function drawSnake(s,l,t,rr,bb){let body=s.body,r=radius(s),c=s.colors,n=body.length,colors=s.bodyColors||[s.colors],bandSize=Math.max(1,Math.min(5,Math.floor(n/colors.length)));if(!body.some(p=>p.x>l-35&&p.x<rr+35&&p.y>t-35&&p.y<bb+35))return;const gm=isGM(s.id),phase=gm?gmPhase():0;if(gm)c=gmColor(phase);
  // Smooth rounded segments: back-to-front painter order creates a distinct soft, fruit-candy look.
- for(let i=n-1;i>=0;i--){let p=body[i],segColor=colors[Math.floor(i/bandSize)%colors.length];if(p.x<l-50||p.x>rr+50||p.y<t-50||p.y>bb+50)continue;let taper=clamp((n-i)/7,.43,1),rad=r*taper;ctx.beginPath();ctx.fillStyle='#09242e85';ctx.arc(p.x+1,p.y+2,rad+1.25,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.fillStyle=i%5===0?segColor[0]:segColor[1];ctx.arc(p.x,p.y,rad,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.fillStyle=segColor[0];ctx.arc(p.x-rad*.16,p.y-rad*.18,rad*.76,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.fillStyle='#ffffff24';ctx.arc(p.x-rad*.27,p.y-rad*.32,rad*.31,0,Math.PI*2);ctx.fill()}
- let h=body[0];ctx.save();ctx.translate(h.x,h.y);ctx.rotate(s.a);drawHead(ctx,r,c,s.headStyle||'classic');ctx.restore();ctx.font=(s.isPlayer?'800 ':'650 ')+Math.max(12,r*.90)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#092633';ctx.strokeText(s.name,h.x,h.y-r-9);ctx.fillStyle=s.isPlayer?'#ebfbc9':'#e9f7f1';ctx.fillText(s.name,h.x,h.y-r-9)}
+ for(let i=n-1;i>=0;i--){let p=body[i],segColor=gm?gmColor(phase,i):colors[Math.floor(i/bandSize)%colors.length];if(p.x<l-50||p.x>rr+50||p.y<t-50||p.y>bb+50)continue;let taper=clamp((n-i)/7,.43,1),rad=r*taper;ctx.beginPath();ctx.fillStyle='#09242e85';ctx.arc(p.x+1,p.y+2,rad+1.25,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.fillStyle=i%5===0?segColor[0]:segColor[1];ctx.arc(p.x,p.y,rad,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.fillStyle=segColor[0];ctx.arc(p.x-rad*.16,p.y-rad*.18,rad*.76,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.fillStyle='#ffffff24';ctx.arc(p.x-rad*.27,p.y-rad*.32,rad*.31,0,Math.PI*2);ctx.fill()}
+ let h=body[0];ctx.save();ctx.translate(h.x,h.y);ctx.rotate(s.a);drawHead(ctx,r,c,s.headStyle||'classic');ctx.restore();ctx.font=(s.isPlayer?'800 ':'650 ')+Math.max(12,r*.90)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#092633';ctx.strokeText(s.name,h.x,h.y-r-9);ctx.fillStyle='#fff';ctx.fillStyle=nicknameColor(s.id);ctx.fillText(s.name,h.x,h.y-r-9)}
 
 // Head models are original vector shapes, drawn at the same scale in the game and preview.
 function drawHead(g,rad,c,style='classic'){
@@ -354,15 +360,15 @@ function previewSegment(g,x,y,r,colors){g.beginPath();g.fillStyle=colors[1];g.ar
 const colorButtons=[],headButtons=[];
 
 function renderCustomizer(){
- let c=playerColors[selectedColors[0]].colors,colors=chosenColors();
- get('colorName').textContent=selectedColors.length+'/'+(profile?.slots||1)+' slot';get('headName').textContent=headLabel(selectedHead);initialLength=Math.max(BASE,Math.min(800,BASE+(profile?.points||0)));
+ const gm=isGM(account?.uid);let colors=gm?Array.from({length:12},(_,i)=>gmColor(0,i)):chosenColors(),c=colors[0];
+ get('colorName').textContent=gm?'RGB GM':selectedColors.length+'/'+(profile?.slots||1)+' slot';get('headName').textContent=headLabel(selectedHead);initialLength=Math.max(BASE,Math.min(800,BASE+(profile?.points||0)));
  for(let i=0;i<colorButtons.length;i++){let b=colorButtons[i],order=selectedColors.indexOf(i);b.classList.toggle('selected',order>=0);b.disabled=!uiReady();b.setAttribute('aria-pressed',String(order>=0));b.setAttribute('data-order',order>=0?String(order+1):'')}
  for(let v of headButtons){let active=v.style===selectedHead;v.button.classList.toggle('selected',active);v.button.classList.toggle('locked',!(profile?.heads||['classic']).includes(v.style));v.button.disabled=!uiReady();v.button.querySelector('small').textContent=headLabel(v.style)+((profile?.heads||['classic']).includes(v.style)?'':' · 20rb');v.button.setAttribute('aria-pressed',String(active));let g=v.canvas.getContext('2d');g.clearRect(0,0,v.canvas.width,v.canvas.height);g.save();g.translate(v.canvas.width/2,v.canvas.height/2);drawHead(g,21,c,v.style);g.restore()}
  let canvas=get('snakePreview'),g=canvas.getContext('2d');g.clearRect(0,0,720,168);
  // Preview compresses long bodies to fit; all five selected colors are always represented.
  const count=Math.min(initialLength,34),rr=24,points=[],spacing=Math.min(18.5,510/(count-1)),headX=360+(count-1)*spacing/2;
  for(let i=0;i<count;i++)points.push([headX-i*spacing,83+Math.sin(i*.40)*25]);
- for(let i=points.length-1;i>=0;i--){let p=points[i],segColor=colors[Math.floor(i/Math.max(1,Math.min(5,Math.floor(count/colors.length))))%colors.length];previewSegment(g,p[0],p[1],rr*Math.min(1,.48+(points.length-1-i)*.13),segColor)}
+ for(let i=points.length-1;i>=0;i--){let p=points[i],segColor=gm?gmColor(0,i):colors[Math.floor(i/Math.max(1,Math.min(5,Math.floor(count/colors.length))))%colors.length];previewSegment(g,p[0],p[1],rr*Math.min(1,.48+(points.length-1-i)*.13),segColor)}
  g.save();g.translate(points[0][0],points[0][1]);g.rotate(Math.atan2(points[0][1]-points[1][1],points[0][0]-points[1][0]));drawHead(g,rr,c,selectedHead);g.restore();
  
 }
@@ -503,6 +509,29 @@ const session=(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.r
 let rdb=null,account=null,profile=null,saldo=0,connected=false,authenticated=false,waiting=false,desiredPlay=false,leaving=false,presenceActive=false,registerBusy=false,serverOffset=0,offsetReady=false,netInputTimer=0,lastMessage=0,lastStateAt=0,allMap=[],rankData=[],counts={total:0,online:0};
 let fruitMap=new Map(),fruitDirty=false,remoteSnakes=new Map(),ownAlive=false,ownPoints=0,lastError='',authStops=[],roomStops=[],hostStops=[],lastLease=null,latestEnvelope=null,receivedEpoch=null,localLease=null,leaseBusy=false,hostArena=null,hostReady=false,hostTick=null,hostLast=0,lastFrameSent=0,lastSave=0,frameBusy=false,foodBacklog=[],frameNumber=0,hostGeneration=0,presenceData={},inputData={},controllers={},lastInput={at:0,angle:null,boost:null},lastDeathNotice=0,lastHeartbeat=0,lastReconcile=0;
 const localVisuals=new Map();
+// rank.html reads the text color from users/{uid}.color. Load only rendered
+// players / leaderboard entries; cache it to avoid frame-rate database reads.
+const nickCache=new Map(),nickPending=new Set(),nickQueue=[];
+let nickReads=0;
+function rememberNickname(uid,data,ttl=60000){
+ const candidate=typeof data?.color==='string'?data.color.trim().slice(0,96):'';
+ const valid=!!candidate&&(!globalThis.CSS?.supports||CSS.supports('color',candidate));
+ nickCache.set(uid,{color:valid?candidate:'#fff',until:Date.now()+ttl});
+}
+function pumpNicknames(){
+ while(nickReads<3&&nickQueue.length){
+  const uid=nickQueue.shift();if(!account||uid===account.uid){nickPending.delete(uid);continue;}
+  nickReads++;
+  getDoc(doc(db,'users',uid)).then(s=>rememberNickname(uid,s.exists()?s.data():null)).catch(()=>{const old=nickCache.get(uid);nickCache.set(uid,{color:old?.color||'#fff',until:Date.now()+30000});}).finally(()=>{nickReads--;nickPending.delete(uid);pumpNicknames();});
+ }
+}
+function nicknameColor(uid){
+ const cached=nickCache.get(uid);
+ if(uid&&account&&uid!==account.uid&&(!cached||cached.until<=Date.now())&&!nickPending.has(uid)){
+  nickPending.add(uid);nickQueue.push(uid);pumpNicknames();
+ }
+ return cached?.color||'#fff';
+}
 const money=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const headLabel=h=>headStyles.find(v=>v.id===h)?.name||'Klasik';
 const nowServer=()=>Date.now()+serverOffset;
@@ -514,7 +543,7 @@ function report(e){console.error('Snack IO Firebase:',e?.code||e?.message);conne
 function connectionStatus(msg){lastError=msg;get('networkStatus').textContent=msg;if(mode==='play')gameNotice(msg);}
 function uiReady(){return connected&&authenticated&&!!profile&&!waiting&&!leaving&&offsetReady;}
 function refreshUI(){
- const p=profile;get('walletBalance').textContent=money(saldo);get('accountName').textContent=p?.name||'Memuat akun…';get('ownedLength').textContent=(p?.points||0).toLocaleString('id-ID')+' poin';
+ const p=profile;get('walletBalance').textContent=money(saldo);get('accountName').textContent=p?.name||'Memuat akun…';get('accountName').style.color=nicknameColor(account?.uid);get('ownedLength').textContent=(p?.points||0).toLocaleString('id-ID')+' poin';
  const qty=Math.max(0,Math.floor(Number(get('lengthBuy').value)||0));get('lengthPrice').textContent=money(qty*1000);
  get('buyLength').disabled=!uiReady()||qty<1;get('buyColor').disabled=!uiReady()||!p||p.slots>=5;
  get('buyColor').textContent=p&&p.slots>=5?'5 slot terbuka':'+ Slot warna · Rp 5.000';get('play').disabled=!uiReady();get('play').textContent=waiting?'MEMPROSES…':desiredPlay?'LANJUTKAN':'MULAI BERMAIN';if(mode!=='play')renderCustomizer();
@@ -750,9 +779,9 @@ onAuthStateChanged(auth,async user=>{
  for(const un of authStops.splice(0))try{un()}catch{};if(!user){desiredPlay=false;void exitArena();location.href='./index.html';return;}account=user;
  try{
   const uRef=doc(db,'users',user.uid),pRef=profileRef(user.uid);
-  const raw=await runTransaction(db,async tx=>{const [u,p]=await Promise.all([tx.get(uRef),tx.get(pRef)]);if(!u.exists())throw Error('Akun Fruit Game tidak ditemukan.');saldo=Number(u.data().saldo)||0;if(p.exists())return p.data();const first=initialProfile(userName(u.data()));tx.set(pRef,first);return first;});
+  const raw=await runTransaction(db,async tx=>{const [u,p]=await Promise.all([tx.get(uRef),tx.get(pRef)]);if(!u.exists())throw Error('Akun Fruit Game tidak ditemukan.');saldo=Number(u.data().saldo)||0;rememberNickname(user.uid,u.data());if(p.exists())return p.data();const first=initialProfile(userName(u.data()));tx.set(pRef,first);return first;});
   updateLocalProfile(raw,{look:true});
-  authStops.push(onSnapshot(uRef,s=>{if(s.exists()){saldo=Number(s.data().saldo)||0;refreshUI();}},report));
+  authStops.push(onSnapshot(uRef,s=>{if(s.exists()){saldo=Number(s.data().saldo)||0;rememberNickname(user.uid,s.data());refreshUI();}},report));
   authStops.push(onSnapshot(pRef,s=>{if(s.exists()&&!s.metadata.hasPendingWrites)updateLocalProfile(s.data());},report));
   if(!databaseAddress){connectionStatus('URL Realtime Database belum diisi oleh pengelola.');return;}
   const url=new URL(databaseAddress);if(url.protocol!=='https:'||!/(^|\.)(firebaseio\.com|firebasedatabase\.app)$/.test(url.hostname))throw Error('URL Realtime Database tidak valid.');
